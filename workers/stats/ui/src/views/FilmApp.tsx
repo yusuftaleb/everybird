@@ -19,10 +19,11 @@ import { FilmOverview } from './FilmOverview'
 import type { FilmData } from './film-data'
 
 const titles = { overview: 'Overview', explore: 'Explore', definitions: 'Definitions' }
-const groups = { day: 'Date and event', country: 'Country', device: 'Device', browser: 'Browser' } as const
+const groups = { day: 'Date and event', country: 'Country', device: 'Device', browser: 'Browser', hour: 'Hour (Pacific)', page: 'Page type', language: 'Site language', viewport: 'Screen width', orientation: 'Orientation', source: 'Referral source' } as const
 type Group = keyof typeof groups
-const dimensions = ['country', 'device', 'browser'] as const
+const dimensions = ['country', 'device', 'browser', 'hour', 'page', 'language', 'viewport', 'orientation', 'source'] as const
 function segmentLabel(group: Group, value: string) {
+  if (group === 'hour' && /^\d{2}$/.test(value)) return value + ':00'
   return group === 'country' && /^[A-Z]{2}$/.test(value) ? countryName(value) : value
 }
 const address = '/dashboard/everyfilm/data'
@@ -137,7 +138,7 @@ export function FilmApp() {
         {error === 'expired' ? <AccessExpired /> : error ? <ErrorState message={error} /> : !data ? <OverviewSkeleton /> :
           view === 'definitions' ? <Card className="gap-3 p-4"><h2 className="text-sm font-medium">How Everyfilm counts activity</h2>
             <p className="text-sm text-muted-foreground">Each recorded view or action adds one to its daily total. One person can contribute several times. Ready reads include new and saved results. Downloads count when saving starts. Shares count when the device accepts the files.</p>
-            <p className="text-sm text-muted-foreground">Country comes from the request’s network location. Device and browser are estimated from the browser identifier. VPNs and desktop-mode tablets can affect these categories. Unrecorded means the activity predates these breakdowns. Unknown means the request could not be classified.</p>
+            <p className="text-sm text-muted-foreground">Country comes from the request’s network location. Device and browser are estimated from the browser identifier. VPNs and desktop-mode tablets can affect these categories. Unrecorded means the activity predates these breakdowns. Unknown means the detail was unavailable. Screen width measures the browser viewport. Referral source groups the referring site at page load; direct visits and hidden referrers share a category. All times use Pacific time.</p>
             <DataTable heads={['Counter', 'Event']} rows={events.map(([k,v]) => [v,k])} /></Card> :
           view === 'overview' ? <FilmOverview data={data} compare={compare} pickDay={day => navigate({ view: 'explore', start: day, end: day })} /> :
           <Card className="gap-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-medium">{group === 'day' ? 'Daily breakdown' : 'Activity by ' + groups[group].toLowerCase()}</h2>
