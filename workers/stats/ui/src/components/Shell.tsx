@@ -3,7 +3,7 @@ import { useState, type ComponentType } from 'react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useActions } from '@/app/context'
-import type { Snapshot } from '@/app/store'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { pacificTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { View } from '@/lib/workspace'
@@ -16,12 +16,19 @@ const NAV: { view: View; label: string; Icon: ComponentType<{ size?: number; cla
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 export const SHORTCUT = isMac ? '⌘K' : 'Ctrl K'
 
+export const filmDashboard = typeof location !== 'undefined' && location.pathname.replace(/\/$/, '') === '/dashboard/everyfilm'
+
 function Wordmark() {
   return (
-    <div className="flex items-baseline gap-1.5 px-2">
-      <span className="text-[15px] font-medium tracking-[-0.025em]">Everybird</span>
-      <span className="text-sm text-muted-foreground">stats</span>
-    </div>
+    <Select value={filmDashboard ? 'everyfilm' : 'everybird'} onValueChange={project => location.assign('/dashboard/' + project)}>
+      <SelectTrigger aria-label="Analytics project" className="w-fit border-0 bg-transparent px-2 shadow-none">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="everybird">Everybird stats</SelectItem>
+        <SelectItem value="everyfilm">Everyfilm stats</SelectItem>
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -47,7 +54,7 @@ function NavRows({ view, onPick }: { view: View; onPick?: () => void }) {
   )
 }
 
-function Footer({ snap, autoRefresh }: { snap: Snapshot; autoRefresh: string }) {
+function Footer({ snap, autoRefresh }: { snap: { data: { generatedAt: string } | null }; autoRefresh: string }) {
   const { dark, toggleTheme, openPalette } = useActions()
   return (
     <div className="flex flex-col gap-3">
@@ -68,7 +75,7 @@ function Footer({ snap, autoRefresh }: { snap: Snapshot; autoRefresh: string }) 
   )
 }
 
-export function Sidebar({ view, snap, autoRefresh }: { view: View; snap: Snapshot; autoRefresh: string }) {
+export function Sidebar({ view, snap, autoRefresh }: { view: View; snap: { data: { generatedAt: string } | null }; autoRefresh: string }) {
   return (
     <aside aria-label="Analytics navigation" className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col gap-6 border-r bg-sidebar p-3 pt-5 min-[900px]:flex">
       <Wordmark />
@@ -79,7 +86,7 @@ export function Sidebar({ view, snap, autoRefresh }: { view: View; snap: Snapsho
   )
 }
 
-export function MobileBar({ view, snap, autoRefresh }: { view: View; snap: Snapshot; autoRefresh: string }) {
+export function MobileBar({ view, snap, autoRefresh }: { view: View; snap: { data: { generatedAt: string } | null }; autoRefresh: string }) {
   const [open, setOpen] = useState(false)
   const { openPalette } = useActions()
   return (
@@ -91,9 +98,10 @@ export function MobileBar({ view, snap, autoRefresh }: { view: View; snap: Snaps
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="w-[260px] gap-6 p-3 pt-5">
           <SheetHeader className="p-0">
-            <SheetTitle className="px-2">Everybird stats</SheetTitle>
+            <SheetTitle className="px-2">{filmDashboard ? 'Everyfilm' : 'Everybird'} stats</SheetTitle>
             <SheetDescription className="sr-only">Views and settings</SheetDescription>
           </SheetHeader>
+          <Wordmark />
           <NavRows view={view} onPick={() => setOpen(false)} />
           <div className="flex-1" />
           <Footer snap={snap} autoRefresh={autoRefresh} />
