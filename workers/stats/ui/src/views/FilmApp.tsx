@@ -26,7 +26,7 @@ function segmentLabel(group: Group, value: string) {
   if (group === 'hour' && /^\d{2}$/.test(value)) return value + ':00'
   return group === 'country' && /^[A-Z]{2}$/.test(value) ? countryName(value) : value
 }
-const address = '/dashboard/everyfilm/data'
+const address = '/everyfilm/data'
 function navigate(patch: Record<string, string>) {
   const url = new URL(location.href)
   for (const [key, value] of Object.entries(patch)) {

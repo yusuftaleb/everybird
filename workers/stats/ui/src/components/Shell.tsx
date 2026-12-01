@@ -16,11 +16,11 @@ const NAV: { view: View; label: string; Icon: ComponentType<{ size?: number; cla
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 export const SHORTCUT = isMac ? '⌘K' : 'Ctrl K'
 
-export const filmDashboard = typeof location !== 'undefined' && location.pathname.replace(/\/$/, '') === '/dashboard/everyfilm'
+export const filmDashboard = typeof location !== 'undefined' && location.pathname.replace(/\/$/, '') === '/everyfilm'
 
 function Wordmark() {
   return (
-    <Select value={filmDashboard ? 'everyfilm' : 'everybird'} onValueChange={project => location.assign('/dashboard/' + project)}>
+    <Select value={filmDashboard ? 'everyfilm' : 'everybird'} onValueChange={project => location.assign('/' + project)}>
       <SelectTrigger aria-label="Analytics project" className="w-fit border-0 bg-transparent px-2 shadow-none">
         <SelectValue />
       </SelectTrigger>
