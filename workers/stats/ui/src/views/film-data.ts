@@ -3,6 +3,7 @@ import type { DayPoint } from '@/components/DayChart'
 
 export interface Activity { day: string; event: string; total: number }
 export interface FilmData {
+  segments?: { segment: string; total: number }[]
   start: string; end: string; today: string; generatedAt: string
   current: Activity[]; previous: Activity[]
   events: Record<string, string>; metrics: [string, string[]][]
