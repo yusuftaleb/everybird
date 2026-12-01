@@ -52,6 +52,10 @@ const dashboardPages = new Set(['/everybird', '/everybird/', '/everyfilm', '/das
 
 const SECURE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' }
 
+export function dashboardPage() {
+return new Response(PAGE, { headers: { ...SECURE, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } })
+}
+
 /** GET /dashboard and /dashboard/data, only for a valid Cloudflare Access identity on the allow-list; anything else is the same 404 as any unknown path. */
 async function dashboard(req: Request, env: Env, url: URL, notFound: () => Response, jwks: JwksFetch): Promise<Response> {
   const access = url.pathname === '/everyfilm'
@@ -60,7 +64,7 @@ async function dashboard(req: Request, env: Env, url: URL, notFound: () => Respo
   const email = await verifyAccess(req.headers.get('cf-access-jwt-assertion'), access, jwks)
   if (!email) return notFound()
   if (dashboardPages.has(url.pathname)) {
-    return new Response(PAGE, { headers: { ...SECURE, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } })
+    return dashboardPage()
   }
   if (url.searchParams.get('workspace') === '1') {
     const today = pacificDay(new Date()), p = parseWorkspace(url.searchParams, today)

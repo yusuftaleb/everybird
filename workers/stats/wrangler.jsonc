@@ -2,7 +2,7 @@
   // Everybird's anonymous usage counter. Receives tiny beacons from the app and stores them in
   // a D1 table (events). No names, species, places, IPs or cookies are stored.
   "name": "everybird-stats",
-  "main": "src/index.ts",
+  "main": "src/worker.ts",
   // Builds the dashboard UI (workers/stats/ui) into src/page.generated.ts before every deploy. Needs `npm --prefix ui ci` once.
   "build": { "command": "npm --prefix ui run build" },
   "compatibility_date": "2026-11-01",

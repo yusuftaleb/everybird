@@ -50,6 +50,7 @@ function NavRows({ view, onPick }: { view: View; onPick?: () => void }) {
           {label}
         </button>
       ))}
+      {filmDashboard && <a className="flex h-9 items-center rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-muted" href="/everyfilm/admin">Site administration</a>}
     </nav>
   )
 }
