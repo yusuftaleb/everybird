@@ -18,7 +18,7 @@ export interface Engine {
   profiles?: { all_time?: number; new_in_range?: number; by_day?: { day: string; new?: number; active?: number }[] }
   reads?: { started?: number; ready?: number; failed?: number; failed_by_reason?: Record<string, number>; from_upload?: number; rereads?: number;
     by_language?: Record<string, number>; by_day?: { day: string; started?: number; ready?: number; failed?: number }[] }
-  duration_s?: { overall?: Stat; by_films?: ({ bucket: string } & Stat)[] }
+  duration_s?: { overall?: Stat; by_films?: ({ bucket: string } & Stat)[] | Record<string, Stat> }  // the engine sends an object keyed by bucket
   queue_wait_s?: Stat; films_per_read?: { median?: number; mean?: number; max?: number }
   watchlist?: { median_size?: number; complete_rate?: number }
   types?: { type: string; count: number }[]
