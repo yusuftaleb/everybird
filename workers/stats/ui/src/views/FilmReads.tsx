@@ -6,7 +6,7 @@ import type { Engine } from './film-data'
 /** Seconds as "42 s" or "3 min 5 s". */
 const secs = (n?: number) => n == null ? '–' : n < 90 ? fmt1(n) + ' s' : Math.floor(n / 60) + ' min ' + Math.round(n % 60) + ' s'
 const pct = (n?: number) => n == null ? '–' : fmt1(100 * n) + '%'
-const label = (k: string) => k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())
+const label = (k: string) => k.replace(/[_-]/g, ' ').replace(/^./, c => c.toUpperCase())
 
 function Tile({ name, value, note }: { name: string; value: ReactNode; note?: string }) {
   return <div className="flex min-w-0 flex-col gap-1.5 bg-card px-4 pt-4 pb-3.5">
@@ -38,14 +38,15 @@ export function FilmReads({ engine }: { engine: Engine | null | undefined }) {
     <p className="text-sm text-muted-foreground">Read metrics from the engine (unique profiles, read times by film count, failures, types) appear here once it reports them.</p></Card>
   const { profiles: p, reads: r, duration_s: d, queue_wait_s: q, films_per_read: f, watchlist: w, quotes: qu, letterboxd: lb, llm, compares, removals } = engine
   const failRate = r?.started ? (r.failed ?? 0) / r.started : undefined
-  const buckets = d?.by_films ?? []
+  const raw = d?.by_films ?? []
+  const buckets = Array.isArray(raw) ? raw : Object.entries(raw).map(([bucket, st]) => ({ bucket, ...st }))   // keys arrive smallest first
   const slowest = Math.max(...buckets.map(b => b.p90 ?? b.median ?? 0), 1)
   return <Card className="gap-0 overflow-hidden p-0">
     <div className="border-b px-4 pt-4 pb-3"><h2 className="text-sm font-medium">Reads</h2>
       <p className="text-xs text-muted-foreground">From the engine, for reads in this range. Profiles are distinct Letterboxd usernames read.</p></div>
     <div className="grid grid-cols-2 gap-px border-b bg-hairline sm:grid-cols-3 xl:grid-cols-4">
       <Tile name="Profiles read, all time" value={fmt(p?.all_time)} />
-      <Tile name="New profiles" value={fmt(p?.new_in_range)} note="First read in this range" />
+      <Tile name="Profiles read in range" value={fmt(p?.new_in_range)} note="New and returning (the engine keeps no first-read date yet)" />
       <Tile name="Reads started" value={fmt(r?.started)} note={r?.rereads != null ? fmt(r.rereads) + ' rereads' : undefined} />
       <Tile name="Reads ready" value={fmt(r?.ready)} note={failRate != null ? pct(failRate) + ' failed' : undefined} />
       <Tile name="Median read time" value={secs(d?.overall?.median)} note={d?.overall?.mean != null ? 'Average ' + secs(d.overall.mean) : undefined} />
@@ -64,7 +65,7 @@ export function FilmReads({ engine }: { engine: Engine | null | undefined }) {
             <td className="py-1.5"><span className="relative block h-2 rounded-full bg-muted">
               <span className="absolute inset-y-0 left-0 rounded-full bg-signal/35" style={{ width: (100 * (b.p90 ?? 0) / slowest) + '%' }} />
               <span className="absolute inset-y-0 left-0 rounded-full bg-signal" style={{ width: (100 * (b.median ?? 0) / slowest) + '%' }} /></span></td></tr>)}</tbody></table></div></section>}
-      <Bars title="Types assigned" rows={(engine.types ?? []).map(t => [t.type, t.count] as [string, number])} />
+      <Bars title="Types assigned" rows={(engine.types ?? []).map(t => ['The ' + t.type.replace(/(^|-)(.)/g, (_, d, c) => (d && ' ') + c.toUpperCase()), t.count] as [string, number])} />
       <Bars title="Why reads failed" rows={entries(r?.failed_by_reason).map(([k, n]) => [label(k), n])} />
       <Bars title="Read language" rows={entries(r?.by_language).map(([k, n]) => [k === 'es' ? 'Spanish' : k === 'en' ? 'English' : k, n])} />
       <Bars title="Quotes left out" rows={entries(qu?.excluded_by_reason).map(([k, n]) => [label(k), n])} />
