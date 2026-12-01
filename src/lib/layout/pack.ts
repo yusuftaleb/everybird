@@ -9,6 +9,7 @@
 // (count-box.ts: sized from the shown count's text, so every state's hole fits its own count).
 // A filtered state (packBest with `fit`) is packed in the full collage's stage, then its height is trimmed
 // symmetrically about the count (fitStage): W is unchanged, H shrinks, every box moves up by the same amount.
+import { balanceBodies } from './body-spacing'
 import { EXP, EXP_TRUE, GAP, MAXUP, SHAPE_REF } from './constants'
 import { NO_HOLE, collageHole, holeArea, holeExtent, rectGap, scaleHole, type Hole } from './count-box'
 import { CentreWalk, Grid, SPIRAL_T, captionCellMask, cellMask, coreMask, spiral, spiralFrom, type CaptionRoom, type CellMask } from './grid'
@@ -556,6 +557,28 @@ function spreadEven(
   return out
 }
 
+// Full, uncaptioned Fit and Oval layouts. Captions have their own rectangle-based clearance.
+function finishBodies(boxes: Map<number, Box>, birds: PackBird[], W: number, H: number, hole: Hole, oval: boolean, wide = false, known?: UnitMasks) {
+  if (birds.length < SMALL_GROUP || W * H > 8_000_000) return boxes
+  const cornerRoom = Math.sqrt(W * H / birds.length)
+  const ordered = [...birds].sort((a, b) => a.id - b.id)
+  const raster = ordered.map(b => {
+    const [x, y, w, h] = boxes.get(b.id)!
+    const masks = known?.get(b.id)
+    const core = masks?.s ?? coreMask(b.mask, w, h, 1, GAP), test = masks?.m ?? cellMask(b.mask, w, h, 1, GAP)
+    // Fit deliberately lines the corners; keep the birds already occupying that space.
+    const edgeX = Math.min(x, W - x - w), edgeY = Math.min(y, H - y - h)
+    const fixed = !oval && (Math.min(edgeX, edgeY) <= TRIM_PAD + GAP || Math.max(edgeX, edgeY) < cornerRoom)
+    return { x: Math.round(x) - GAP, y: Math.round(y) - GAP, core, test, stamp: wide ? test : core, fixed }
+  })
+  balanceBodies(raster, blankGrid(W, H, 1, hole, oval), wide ? 2 * GAP : GAP)
+  for (let i = 0; i < ordered.length; i++) {
+    const id = ordered[i].id, [, , w, h] = boxes.get(id)!
+    boxes.set(id, [raster[i].x + GAP, raster[i].y + GAP, w, h])
+  }
+  return boxes
+}
+
 function medianOf(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b)
   return s[s.length >> 1]
@@ -814,9 +837,13 @@ export function packBest(
     H = Math.min(H < maxH ? maxH : Hmax, next)
   }
   got ??= fallback(W, H)
-  const t = trimToContent(boxesOf(got.packed, W, H), W, H)
+  const packed = boxesOf(got.packed, W, H)
+  const full = !targets && !captions && mode === 'even'
+  if (full && oval) finishBodies(packed, birds, W, H, hole, true, !dense, unitMasks)
+  const t = trimToContent(packed, W, H)
   // Fit's full collage lines its outer birds up along the trimmed stage's edges, as a share image's frame (spreadEven).
   const lined = shape === 'rect' && mode === 'even' && !targets ? lineEdges(t.boxes, birds, t.W, t.H, hole, captions, !dense, unitMasks) : t.boxes
+  if (full && shape === 'rect') finishBodies(lined, birds, t.W, t.H, hole, false, !dense, unitMasks)
   return { base: got.base, W: t.W, H: t.H, boxes: lined }
 }
 
@@ -899,5 +926,8 @@ function packFrameWith(birds: PackBird[], aspect: number, opts: FrameOpts): Pack
   const settleFrame = !captions && (group || (!opts.oval && birds.length >= (opts.free ? FREE_CLOUD_FROM : FRAME_DENSE_FROM)))
   const r = packBest(birds, frame, mode, { fixedStage: [W, H], rel, hole, maxBase, captions, ...(opts.oval ? { oval: true } : opts.free ? { free: true } : {}), ...(settleFrame ? { settleFrame } : {}) })
   // Free keeps its cloud and a small group stays snug: nothing spreads them to the frame's walls.
-  return opts.free || group ? r : { ...r, boxes: spreadEven(r.boxes, birds, r.W, r.H, hole, captions, !!opts.oval) }
+  if (opts.free || group) return r
+  const boxes = spreadEven(r.boxes, birds, r.W, r.H, hole, captions, !!opts.oval)
+  if (!captions) finishBodies(boxes, birds, r.W, r.H, hole, !!opts.oval)
+  return { ...r, boxes }
 }

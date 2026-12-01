@@ -61,7 +61,7 @@ import { PROVISIONAL_FROM } from './provisional'
  * Bump when packing gives different layouts for the same inputs (pack.ts, grid.ts, count-box.ts, constants.ts, the
  * worker), so stored layouts miss. tests/layout-store.test.ts fingerprints the packer's output per version.
  */
-export const PACK_VERSION = 1
+export const PACK_VERSION = 2
 
 export type StateLayout = {
   key: string

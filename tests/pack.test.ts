@@ -342,7 +342,7 @@ function big(name: string, n = 5000) {
 // (round 6) when each bird began to slide in from its spiral point until it touches (slideIn): the same stage, bases up
 // to 7% larger, a 20-bird collage's trimmed stage a little smaller, and again later in round 6 (items 8 and 9) when Fit's
 // full collage began to line its outer birds up along the stage's edges (lineEdges: the same bases and stages, the boxes
-// moved; true size follows the moved centres); a change here means
+// moved; true size follows the moved centres), and for the guarded body-spacing pass on lists from 40 birds. A change here means
 // small lists moved, or the pool did (new masks shift the stride).
 const fingerprint = (r: PackResult) => {
   let s = 0
@@ -351,14 +351,14 @@ const fingerprint = (r: PackResult) => {
 }
 const SMALL: [string, number, string, string][] = [
   ['wide', 20, '80.000000|724x454|2359373.494', '57.868352|724x454|2161427.017'],
-  ['wide', 100, '60.129341|1120x700|13769057.913', '42.191607|1120x700|13206479.045'],
-  ['wide', 200, '37.248748|1120x700|24603610.171', '23.560325|1120x700|23810041.765'],
+  ['wide', 100, '60.129341|1120x700|13770910.913', '42.191607|1120x700|13206479.045'],
+  ['wide', 200, '37.248748|1120x700|24603919.171', '23.560325|1120x700|23719965.765'],
   ['medium', 20, '79.922674|620x598|2632571.976', '57.978071|620x598|2443098.005'],
-  ['medium', 100, '50.444588|700x800|12415621.165', '34.576770|700x800|11896262.820'],
-  ['medium', 200, '30.704395|700x800|21997181.771', '19.160801|700x800|21875194.799'],
+  ['medium', 100, '50.444588|700x800|12416212.165', '34.576770|700x800|11896262.820'],
+  ['medium', 200, '30.704395|700x800|21998629.771', '19.160801|700x800|21875194.799'],
   ['narrow', 20, '79.785415|350x862|2849456.006', '60.245525|350x862|2729855.728'],
-  ['narrow', 100, '36.642466|350x900|11285376.108', '25.342351|350x900|11102917.831'],
-  ['narrow', 200, '21.752080|350x900|20211805.489', '13.609463|350x900|19954261.940'],
+  ['narrow', 100, '36.642466|350x900|11285050.108', '25.533181|350x900|11615190.104'],
+  ['narrow', 200, '21.752080|350x900|20212128.489', '13.609463|350x900|19960889.940'],
 ]
 
 describe('small lists keep their layouts (identical boxes)', () => {
