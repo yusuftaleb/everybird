@@ -13,17 +13,20 @@ import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { addDays, pacificDay } from '@/lib/pure'
-import { countryName, fmt, formatRange } from '@/lib/format'
+import { countryName, fmt, formatRange, languageName } from '@/lib/format'
 import { VIEWS, type View } from '@/lib/workspace'
 import { FilmOverview } from './FilmOverview'
+import { FilmReads } from './FilmReads'
 import type { FilmData } from './film-data'
 
 const titles = { overview: 'Overview', explore: 'Explore', definitions: 'Definitions' }
-const groups = { day: 'Date and event', country: 'Country', device: 'Device', browser: 'Browser', hour: 'Hour (Pacific)', page: 'Page type', language: 'Site language', viewport: 'Screen width', orientation: 'Orientation', source: 'Referral source' } as const
+const groups = { day: 'Date and event', country: 'Country', device: 'Device', browser: 'Browser', hour: 'Hour (Pacific)', page: 'Page type', language: 'Site language', viewport: 'Screen width', orientation: 'Orientation', source: 'Referral source', region: 'Region', blang: 'Browser language' } as const
 type Group = keyof typeof groups
-const dimensions = ['country', 'device', 'browser', 'hour', 'page', 'language', 'viewport', 'orientation', 'source'] as const
+const dimensions = ['country', 'device', 'browser', 'hour', 'page', 'language', 'viewport', 'orientation', 'source', 'region', 'blang'] as const
 function segmentLabel(group: Group, value: string) {
   if (group === 'hour' && /^\d{2}$/.test(value)) return value + ':00'
+  if (group === 'region' && /^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(value)) return countryName(value.slice(0, 2)) + ' · ' + value.slice(3)
+  if (group === 'blang' && /^[a-z]{2,3}$/.test(value)) return languageName(value)
   return group === 'country' && /^[A-Z]{2}$/.test(value) ? countryName(value) : value
 }
 const address = '/everyfilm/data'
@@ -138,14 +141,17 @@ export function FilmApp() {
         {error === 'expired' ? <AccessExpired /> : error ? <ErrorState message={error} /> : !data ? <OverviewSkeleton /> :
           view === 'definitions' ? <Card className="gap-3 p-4"><h2 className="text-sm font-medium">How Everyfilm counts activity</h2>
             <p className="text-sm text-muted-foreground">Each recorded view or action adds one to its daily total. One person can contribute several times. Ready reads include new and saved results. Downloads count when saving starts. Shares count when the device accepts the files.</p>
-            <p className="text-sm text-muted-foreground">Country comes from the request’s network location. Device and browser are estimated from the browser identifier. VPNs and desktop-mode tablets can affect these categories. Unrecorded means the activity predates these breakdowns. Unknown means the detail was unavailable. Screen width measures the browser viewport. Referral source groups the referring site at page load; direct visits and hidden referrers share a category. All times use Pacific time.</p>
+            <p className="text-sm text-muted-foreground">Country comes from the request’s network location. Device and browser are estimated from the browser identifier. VPNs and desktop-mode tablets can affect these categories. Unrecorded means the activity predates these breakdowns. Unknown means the detail was unavailable. Screen width measures the browser viewport. Referral source groups the referring site at page load; direct visits and hidden referrers share a category. Region is the area Cloudflare reports with the country, and browser language is the first language the browser asks for. All times use Pacific time.</p>
+            <p className="text-sm text-muted-foreground">Unique visitors counts different visitors per Pacific day, from a one-way code of the IP address and browser with a key replaced each day, so a visitor can’t be followed across days. Summed over a range it counts visitor-days: someone who comes on three days counts three times. Shared networks can merge visitors and changing networks can split one.</p>
+            <p className="text-sm text-muted-foreground">Reads come from the engine. Profiles are distinct Letterboxd usernames it has read; new profiles were first read in the range. Read time runs from start to ready, grouped by how many films the profile holds; the slowest 10% line marks the 90th percentile.</p>
             <DataTable heads={['Counter', 'Event']} rows={events.map(([k,v]) => [v,k])} /></Card> :
-          view === 'overview' ? <FilmOverview data={data} compare={compare} pickDay={day => navigate({ view: 'explore', start: day, end: day })} /> :
+          view === 'overview' ? <div className="flex flex-col gap-4"><FilmOverview data={data} compare={compare} pickDay={day => navigate({ view: 'explore', start: day, end: day })} />
+            <FilmReads engine={data.engine} /></div> :
           <Card className="gap-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-medium">{group === 'day' ? 'Daily breakdown' : 'Activity by ' + groups[group].toLowerCase()}</h2>
             <div className="flex gap-2">{group === 'day' && <Button size="sm" variant="outline" onClick={() => setSort(sort === 'date' ? 'count' : 'date')}>Sort by {sort === 'date' ? 'count' : 'date'}</Button>}
             <Button size="sm" variant="outline" asChild><a href={address + '?' + key + '&format=csv'}><DownloadSimpleIcon />Download CSV</a></Button></div></div>
-            {group !== 'day' && data.segments?.length ? <Table><TableHeader><TableRow><TableHead>{groups[group]}</TableHead><TableHead>Actions</TableHead><TableHead>Share of actions</TableHead></TableRow></TableHeader>
-              <TableBody>{data.segments.map(r => <TableRow key={r.segment}><TableCell><button className="underline underline-offset-2" onClick={() => navigate({ [group]: r.segment, group: 'day' })}>{segmentLabel(group, r.segment)}</button></TableCell><TableCell>{fmt(r.total)}</TableCell><TableCell>{(100 * r.total / selectedTotal).toFixed(1)}%</TableCell></TableRow>)}</TableBody></Table> :
+            {group !== 'day' && data.segments?.length ? <Table><TableHeader><TableRow><TableHead>{groups[group]}</TableHead><TableHead>Actions</TableHead><TableHead>Share of actions</TableHead>{group === 'country' && <TableHead>Unique visitors</TableHead>}</TableRow></TableHeader>
+              <TableBody>{data.segments.map(r => <TableRow key={r.segment}><TableCell><button className="underline underline-offset-2" onClick={() => navigate({ [group]: r.segment, group: 'day' })}>{segmentLabel(group, r.segment)}</button></TableCell><TableCell>{fmt(r.total)}</TableCell><TableCell>{(100 * r.total / selectedTotal).toFixed(1)}%</TableCell>{group === 'country' && <TableCell>{fmt(data.visitors?.byCountry.find(v => v.segment === r.segment)?.total)}</TableCell>}</TableRow>)}</TableBody></Table> :
               group === 'day' && data.current.length ? <DataTable heads={['Date', 'Event', 'Count']} rows={[...data.current].sort((a,b) => sort === 'count' ? b.total-a.total : b.day.localeCompare(a.day)).map(r => [r.day, data.events[r.event], fmt(r.total)])} /> : <p className="text-sm text-muted-foreground">No recorded events in this range.</p>}</Card>}
         <p className="mt-10 text-xs text-muted-foreground">Pacific time · daily aggregate activity · blockers and privacy preferences reduce coverage.</p>
       </main></div></div>
