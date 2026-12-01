@@ -48,13 +48,15 @@ function cors(origin: string | null): Record<string, string> {
   return { 'access-control-allow-origin': o, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' }
 }
 
+const dashboardPages = new Set(['/dashboard', '/dashboard/', '/dashboard/everybird', '/dashboard/everybird/'])
+
 const SECURE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' }
 
 /** GET /dashboard and /dashboard/data, only for a valid Cloudflare Access identity on the allow-list; anything else is the same 404 as any unknown path. */
 async function dashboard(req: Request, env: Env, url: URL, notFound: () => Response, jwks: JwksFetch): Promise<Response> {
   const email = await verifyAccess(req.headers.get('cf-access-jwt-assertion'), env, jwks)
   if (!email) return notFound()
-  if (url.pathname === '/dashboard' || url.pathname === '/dashboard/') {
+  if (dashboardPages.has(url.pathname)) {
     return new Response(PAGE, { headers: { ...SECURE, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } })
   }
   if (url.searchParams.get('workspace') === '1') {
@@ -81,7 +83,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
     const url = new URL(req.url)
     const notFound = () => new Response('not found', { status: 404, headers: h })
-    if (req.method === 'GET' && (url.pathname === '/dashboard' || url.pathname === '/dashboard/' || url.pathname === '/dashboard/data')) return dashboard(req, env, url, notFound, jwks)
+    if (req.method === 'GET' && (dashboardPages.has(url.pathname) || url.pathname === '/dashboard/data')) return dashboard(req, env, url, notFound, jwks)
     if (req.method !== 'POST' || url.pathname !== '/e') return new Response('not found', { status: 404, headers: h })
     if (origin && !ORIGINS.has(origin)) return new Response(null, { status: 204, headers: h })
     const received = new Date() // server clock, before reading/hashing; never trust a timestamp in the beacon
