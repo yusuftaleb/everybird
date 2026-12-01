@@ -13,12 +13,19 @@ import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { addDays, pacificDay } from '@/lib/pure'
-import { fmt, formatRange } from '@/lib/format'
+import { countryName, fmt, formatRange } from '@/lib/format'
 import { VIEWS, type View } from '@/lib/workspace'
 import { FilmOverview } from './FilmOverview'
 import type { FilmData } from './film-data'
 
 const titles = { overview: 'Overview', explore: 'Explore', definitions: 'Definitions' }
+const groups = { day: 'Date and event', country: 'Country', device: 'Device', browser: 'Browser', hour: 'Hour (Pacific)', page: 'Page type', language: 'Site language', viewport: 'Screen width', orientation: 'Orientation', source: 'Referral source' } as const
+type Group = keyof typeof groups
+const dimensions = ['country', 'device', 'browser', 'hour', 'page', 'language', 'viewport', 'orientation', 'source'] as const
+function segmentLabel(group: Group, value: string) {
+  if (group === 'hour' && /^\d{2}$/.test(value)) return value + ':00'
+  return group === 'country' && /^[A-Z]{2}$/.test(value) ? countryName(value) : value
+}
 const address = '/dashboard/everyfilm/data'
 function navigate(patch: Record<string, string>) {
   const url = new URL(location.href)
@@ -69,7 +76,10 @@ export function FilmApp() {
   }
   const start = dateParam('start', addDays(today, -6)), end = dateParam('end', today)
   const action = view === 'explore' ? params.get('action') || '' : ''
-  const key = new URLSearchParams({ start, end, action }).toString()
+  const requested = params.get('group') || 'day'
+  const group: Group = view === 'explore' && Object.hasOwn(groups, requested) ? requested as Group : 'day'
+  const filters = Object.fromEntries(dimensions.map(d => [d, params.get(d) || '']))
+  const key = new URLSearchParams({ start, end, action, group, ...filters }).toString()
   const data = reply?.key === key ? reply.data : null
   const refresh = () => setRevision(n => n + 1)
   useEffect(() => {
@@ -97,6 +107,7 @@ export function FilmApp() {
     void load()
     return () => controller.abort()
   }, [key, revision])
+  const selectedTotal = data?.segments?.reduce((sum, row) => sum + row.total, 0) || 1
   const events = Object.entries(data?.events ?? {})
   const go = (v: View) => navigate({ view: v })
   const shell = { view, snap: { data }, autoRefresh: 'Auto-refresh every 60 s' }
@@ -114,18 +125,28 @@ export function FilmApp() {
         {view !== 'definitions' && <div className="mb-4 flex flex-wrap items-center gap-3">
           <FilmRange key={start + end} {...{ start, end, today }} />
           {view === 'overview' && <label className="flex items-center gap-2 text-sm"><Switch checked={compare} onCheckedChange={setCompare} />Compare periods</label>}
+          {view === 'explore' && <Select value={group} onValueChange={v => navigate({ group: v })}>
+            <SelectTrigger aria-label="Group by"><SelectValue /></SelectTrigger><SelectContent>
+              {Object.entries(groups).map(([k,v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+            </SelectContent></Select>}
+          {dimensions.filter(d => filters[d]).map(d => <Button key={d} variant="outline" size="sm"
+            aria-label={'Clear ' + groups[d] + ' filter'} onClick={() => navigate({ [d]: '' })}>
+            {groups[d]} · {segmentLabel(d, filters[d])} ×</Button>)}
           {view === 'explore' && <Select value={action || 'all'} onValueChange={v => navigate({ action: v === 'all' ? '' : v })}>
             <SelectTrigger aria-label="Event"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All events</SelectItem>{events.map(([k,v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select>}
         </div>}
         {error === 'expired' ? <AccessExpired /> : error ? <ErrorState message={error} /> : !data ? <OverviewSkeleton /> :
           view === 'definitions' ? <Card className="gap-3 p-4"><h2 className="text-sm font-medium">How Everyfilm counts activity</h2>
             <p className="text-sm text-muted-foreground">Each recorded view or action adds one to its daily total. One person can contribute several times. Ready reads include new and saved results. Downloads count when saving starts. Shares count when the device accepts the files.</p>
+            <p className="text-sm text-muted-foreground">Country comes from the request’s network location. Device and browser are estimated from the browser identifier. VPNs and desktop-mode tablets can affect these categories. Unrecorded means the activity predates these breakdowns. Unknown means the detail was unavailable. Screen width measures the browser viewport. Referral source groups the referring site at page load; direct visits and hidden referrers share a category. All times use Pacific time.</p>
             <DataTable heads={['Counter', 'Event']} rows={events.map(([k,v]) => [v,k])} /></Card> :
           view === 'overview' ? <FilmOverview data={data} compare={compare} pickDay={day => navigate({ view: 'explore', start: day, end: day })} /> :
-          <Card className="gap-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-medium">Daily breakdown</h2>
-            <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => setSort(sort === 'date' ? 'count' : 'date')}>Sort by {sort === 'date' ? 'count' : 'date'}</Button>
+          <Card className="gap-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-medium">{group === 'day' ? 'Daily breakdown' : 'Activity by ' + groups[group].toLowerCase()}</h2>
+            <div className="flex gap-2">{group === 'day' && <Button size="sm" variant="outline" onClick={() => setSort(sort === 'date' ? 'count' : 'date')}>Sort by {sort === 'date' ? 'count' : 'date'}</Button>}
             <Button size="sm" variant="outline" asChild><a href={address + '?' + key + '&format=csv'}><DownloadSimpleIcon />Download CSV</a></Button></div></div>
-            {data.current.length ? <DataTable heads={['Date', 'Event', 'Count']} rows={[...data.current].sort((a,b) => sort === 'count' ? b.total-a.total : b.day.localeCompare(a.day)).map(r => [r.day, data.events[r.event], fmt(r.total)])} /> : <p className="text-sm text-muted-foreground">No recorded events in this range.</p>}</Card>}
+            {group !== 'day' && data.segments?.length ? <Table><TableHeader><TableRow><TableHead>{groups[group]}</TableHead><TableHead>Actions</TableHead><TableHead>Share of actions</TableHead></TableRow></TableHeader>
+              <TableBody>{data.segments.map(r => <TableRow key={r.segment}><TableCell><button className="underline underline-offset-2" onClick={() => navigate({ [group]: r.segment, group: 'day' })}>{segmentLabel(group, r.segment)}</button></TableCell><TableCell>{fmt(r.total)}</TableCell><TableCell>{(100 * r.total / selectedTotal).toFixed(1)}%</TableCell></TableRow>)}</TableBody></Table> :
+              group === 'day' && data.current.length ? <DataTable heads={['Date', 'Event', 'Count']} rows={[...data.current].sort((a,b) => sort === 'count' ? b.total-a.total : b.day.localeCompare(a.day)).map(r => [r.day, data.events[r.event], fmt(r.total)])} /> : <p className="text-sm text-muted-foreground">No recorded events in this range.</p>}</Card>}
         <p className="mt-10 text-xs text-muted-foreground">Pacific time · daily aggregate activity · blockers and privacy preferences reduce coverage.</p>
       </main></div></div>
     <CommandDialog open={open} onOpenChange={setOpen} title="Search Everyfilm stats" description="Find a view or counter"><CommandInput placeholder="Find a view or counter" /><CommandList><CommandEmpty>Nothing matches.</CommandEmpty>
