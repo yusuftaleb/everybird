@@ -14,7 +14,7 @@ const ORIGINS = new Set(['https://everybird.yusuftaleb.com', 'http://localhost:3
 // The slice of D1 this Worker uses, typed here so the app's unit tests can import this file without the Workers types.
 interface D1Stmt { bind(...v: unknown[]): D1Stmt; first<T>(): Promise<T | null>; run(): Promise<unknown> }
 interface D1Like { prepare(sql: string): D1Stmt; batch(s: D1Stmt[]): Promise<{ results?: unknown[] }[]> }
-interface Env extends AccessEnv { DB: D1Like; SALT_SECRET: string }
+interface Env extends AccessEnv { DB: D1Like; SALT_SECRET: string; FILM_ACCESS_AUD?: string; FILM_DASHBOARD_EMAILS?: string }
 
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
 /** An anonymous visitor id that changes every stats day (statsDay): HMAC(secret, day) keys a hash of IP + User-Agent.
@@ -48,13 +48,16 @@ function cors(origin: string | null): Record<string, string> {
   return { 'access-control-allow-origin': o, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' }
 }
 
-const dashboardPages = new Set(['/dashboard', '/dashboard/', '/dashboard/everybird', '/dashboard/everybird/'])
+const dashboardPages = new Set(['/everybird', '/everybird/', '/everyfilm', '/dashboard', '/dashboard/', '/dashboard/everybird', '/dashboard/everybird/'])
 
 const SECURE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' }
 
 /** GET /dashboard and /dashboard/data, only for a valid Cloudflare Access identity on the allow-list; anything else is the same 404 as any unknown path. */
 async function dashboard(req: Request, env: Env, url: URL, notFound: () => Response, jwks: JwksFetch): Promise<Response> {
-  const email = await verifyAccess(req.headers.get('cf-access-jwt-assertion'), env, jwks)
+  const access = url.pathname === '/everyfilm'
+    ? { ACCESS_TEAM_DOMAIN: env.ACCESS_TEAM_DOMAIN, ACCESS_AUD: env.FILM_ACCESS_AUD, DASHBOARD_EMAILS: env.FILM_DASHBOARD_EMAILS }
+    : env
+  const email = await verifyAccess(req.headers.get('cf-access-jwt-assertion'), access, jwks)
   if (!email) return notFound()
   if (dashboardPages.has(url.pathname)) {
     return new Response(PAGE, { headers: { ...SECURE, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } })
@@ -83,7 +86,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
     const url = new URL(req.url)
     const notFound = () => new Response('not found', { status: 404, headers: h })
-    if (req.method === 'GET' && (dashboardPages.has(url.pathname) || url.pathname === '/dashboard/data')) return dashboard(req, env, url, notFound, jwks)
+    if (req.method === 'GET' && (dashboardPages.has(url.pathname) || url.pathname === '/everybird/data' || url.pathname === '/dashboard/data')) return dashboard(req, env, url, notFound, jwks)
     if (req.method !== 'POST' || url.pathname !== '/e') return new Response('not found', { status: 404, headers: h })
     if (origin && !ORIGINS.has(origin)) return new Response(null, { status: 204, headers: h })
     const received = new Date() // server clock, before reading/hashing; never trust a timestamp in the beacon

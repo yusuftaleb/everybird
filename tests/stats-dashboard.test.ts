@@ -203,6 +203,16 @@ describe('the Worker routes', () => {
     expect((await call('/dashboard', { method: 'GET' }, await k.sign({}), {}, k.jwks)).status).toBe(404) // env missing: fail closed
     expect(db.batch).not.toHaveBeenCalled()
   })
+  it('confines a film viewer to the film shell, including when querying for bird data', async () => {
+    const k = await keys()
+    const token = await k.sign({ email: 'film@example.com', aud: ['film-app'] })
+    const env = { ...ENV, FILM_ACCESS_AUD: 'film-app', FILM_DASHBOARD_EMAILS: 'film@example.com' }
+    expect((await call('/everyfilm', {}, token, env, k.jwks)).status).toBe(200)
+    for (const path of ['/everybird', '/everybird/data?workspace=1', '/dashboard/data', '/everyfilm/data']) {
+      expect((await call(path, {}, token, env, k.jwks)).status).toBe(404)
+    }
+    expect((await call('/everyfilm', {}, await k.sign({ email: 'film@example.com' }), env, k.jwks)).status).toBe(404)
+  })
   it('serves the page and the data to an allowed email', async () => {
     const k = await keys(), t = await k.sign({})
     const page = await call('/dashboard', { method: 'GET' }, t, { ...ENV }, k.jwks)

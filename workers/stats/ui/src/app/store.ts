@@ -68,7 +68,7 @@ class Store {
     const same = !!data && key === dataKey
     this.set({ loading: !same, refreshing: same, ...(same ? {} : { error: null, stale: false }) })
     try {
-      const res = await fetch('/dashboard/data?' + key, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal, headers: { accept: 'application/json' } })
+      const res = await fetch((location.pathname.startsWith('/everybird') ? '/everybird/data?' : '/dashboard/data?') + key, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal, headers: { accept: 'application/json' } })
       if (!this.gate.current(id)) return
       if (res.status === 400) {
         const problem = (await res.json().catch(() => ({}))) as { error?: string }
